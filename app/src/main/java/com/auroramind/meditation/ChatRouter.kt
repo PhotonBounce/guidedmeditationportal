@@ -8,54 +8,58 @@ enum class ChatTopic {
 /** Picks the topic of a chat message. Pure Kotlin so the rule order is unit-tested on the JVM. */
 object ChatRouter {
 
-    /** Whole words only: "hi" must not match inside "this", nor "yo" inside "you". */
-    private val GREETING =
-        Regex("\\b(?:hello|hi+|hiya|hey+|yo|sup|good (?:morning|evening|night))\\b")
+    /**
+     * Matches any of the given words or phrases as WHOLE words only: "hi" must not
+     * match inside "this", nor "read" inside "already". Word forms are therefore
+     * spelled out ("sleep(?:ing)?").
+     */
+    private fun words(vararg options: String) = Regex("\\b(?:${options.joinToString("|")})\\b")
+
+    /** Checked in order; the first match wins. */
+    private val RULES: List<Pair<ChatTopic, Regex>> = listOf(
+        ChatTopic.GREETING to words(
+            "hello+", "hi+", "hiya", "hey+", "yo", "sup", "good (?:morning|evening|night)"),
+        ChatTopic.SLEEP to words(
+            "sleep(?:s|y|ing|er|less|lessness)?", "asleep", "slept", "insomniac?", "bedtime",
+            "tired(?:ness)?", "overtired", "fatigued?", "exhaust(?:ed|ing|ion)"),
+        ChatTopic.FOCUS to words(
+            "focus(?:ed|es|ing)?", "work(?:s|ed|ing)?", "homework", "stud(?:y|ies|ied|ying)",
+            "concentrat(?:e|es|ed|ing|ion)", "productiv(?:e|ity)", "read(?:s|ing)?", "cod(?:e|ing)",
+            "writ(?:e|ing)", "attention", "adhd"),
+        ChatTopic.RELAX to words(
+            "relax(?:ed|es|ing|ation)?", "calm(?:er|ed|ing|ness)?", "(?:de)?stress(?:ed|es|ful|ing)?",
+            "anxiety", "anxious(?:ly|ness)?", "breathe", "unwind(?:ing)?", "rest(?:ed|ing|ful|less|lessness)?",
+            "nervous(?:ness)?", "tense(?:d|ness)?", "tension", "panic(?:s|ky|ked|king)?"),
+        ChatTopic.TINNITUS to words(
+            "tinnitus", "ringing", "ear rings?", "hearing", "buzz(?:ing)? in"),
+        ChatTopic.BABY to words(
+            "bab(?:y|ies)", "infants?", "newborns?", "toddlers?", "child(?:ren)?", "kids?", "crying"),
+        ChatTopic.MEDITATION to words(
+            "meditat(?:e|es|ed|ing|ion|ions|ive|or)", "mindful(?:ly|ness)?", "yoga", "zen", "chakras?",
+            "mantras?", "vipassana"),
+        ChatTopic.TECHNIQUES to words(
+            "techniques?", "breathwork", "breathing", "body scans?", "loving[- ]kindness",
+            "visuali[sz]ations?"),
+        ChatTopic.VIP to words(
+            "vip", "upgrad(?:e|es|ed|ing)", "pro plan", "subscriptions?", "pricing", "plans",
+            "costs?", "buy(?:ing)?", "purchas(?:e|es|ed|ing)"),
+        ChatTopic.RECOMMENDATION to words(
+            "recommend(?:s|ed|ation|ations)?", "suggest(?:s|ed|ion|ions)?", "what should", "which sounds?",
+            "best sounds?", "what sounds?", "pick a sound", "help me choose"),
+        ChatTopic.POSITIVE to words(
+            "thanks?", "thank ?you", "thankful", "awesome", "great", "perfect(?:ly)?", "love it",
+            "amazing", "nice(?:ly)?"),
+        ChatTopic.TIMER to words("timers?", "how long", "duration", "how many minutes"),
+        ChatTopic.AMBIENT to words(
+            "tracks?", "sessions?", "library", "guided", "play ?lists?"),
+        ChatTopic.PLAY_REQUEST to words("play it", "play that", "start it", "queue it")
+    )
 
     fun topicOf(message: String): ChatTopic {
-        val lower = message.lowercase().trim()
-        return when {
-            // Safety first: no rule may be placed above this one.
-            CrisisSupport.isCrisis(message) -> ChatTopic.CRISIS
-            GREETING.containsMatchIn(lower) -> ChatTopic.GREETING
-            any(lower, "sleep", "insomnia", "cant sleep", "can't sleep", "falling asleep",
-                "bedtime", "tired", "fatigue", "exhausted") ->
-                ChatTopic.SLEEP
-            any(lower, "focus", "work", "study", "concentrate", "productivity",
-                "read", "code", "writing", "attention", "adhd") ->
-                ChatTopic.FOCUS
-            any(lower, "relax", "calm", "stress", "anxiety", "anxious", "breathe",
-                "unwind", "rest", "nervous", "tense", "panic") ->
-                ChatTopic.RELAX
-            any(lower, "tinnitus", "ringing", "ear ring", "hearing", "buzz in") ->
-                ChatTopic.TINNITUS
-            any(lower, "baby", "infant", "newborn", "toddler", "child", "kids", "crying") ->
-                ChatTopic.BABY
-            any(lower, "meditat", "mindful", "yoga", "zen", "chakra", "mantra") ->
-                ChatTopic.MEDITATION
-            any(lower, "technique", "breathwork", "breathing", "body scan", "loving-kindness",
-                "loving kindness", "visualization", "visualisation", "how do i meditate",
-                "how to meditate", "types of meditation") ->
-                ChatTopic.TECHNIQUES
-            any(lower, "vip", "upgrade", "pro plan", "subscription", "pricing",
-                "plans", "cost", "buy", "purchase") ->
-                ChatTopic.VIP
-            any(lower, "recommend", "suggest", "what should", "which sound",
-                "best sound", "what sound", "pick a sound", "help me choose") ->
-                ChatTopic.RECOMMENDATION
-            any(lower, "thank", "thanks", "awesome", "great", "perfect",
-                "love it", "amazing", "nice") ->
-                ChatTopic.POSITIVE
-            any(lower, "timer", "sleep timer", "how long", "duration", "how many minutes") ->
-                ChatTopic.TIMER
-            any(lower, "track", "tracks", "session", "sessions", "library", "guided",
-                "which track", "what track", "play list", "playlist") ->
-                ChatTopic.AMBIENT
-            any(lower, "play it", "play that", "start it", "queue it") ->
-                ChatTopic.PLAY_REQUEST
-            else -> ChatTopic.GENERAL
-        }
+        // Safety first: no rule may be placed above this one.
+        if (CrisisSupport.isCrisis(message)) return ChatTopic.CRISIS
+        val lower = message.lowercase()
+        return RULES.firstOrNull { (_, words) -> words.containsMatchIn(lower) }?.first
+            ?: ChatTopic.GENERAL
     }
-
-    private fun any(input: String, vararg kws: String) = kws.any { input.contains(it) }
 }

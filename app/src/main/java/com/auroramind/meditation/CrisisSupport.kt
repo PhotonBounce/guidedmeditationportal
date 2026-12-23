@@ -13,20 +13,46 @@ package com.auroramind.meditation
  */
 object CrisisSupport {
 
-    /** Fixed text: never vary it, never shorten away the numbers. */
-    const val REPLY: String =
-        "I'm sorry things feel this heavy. I'm an app, not a person or a crisis " +
-        "service, so please contact someone who can help now:\n\n" +
+    private const val LINES =
         "US: call or text 988 (Suicide & Crisis Lifeline)\n" +
         "UK and Ireland: call Samaritans on 116 123\n" +
         "Anywhere else: call your local emergency number, or find a helpline at " +
         "findahelpline.com\n\n" +
         "If you or someone else is in immediate danger, call emergency services now."
 
+    // Fixed texts: never vary them, never shorten away the numbers.
+
+    const val REPLY: String =
+        "I'm sorry things feel this heavy. I'm an app, not a person or a crisis " +
+        "service, so please contact someone who can help now:\n\n" + LINES
+
+    /** For someone who has lost a person to suicide. */
+    const val BEREAVEMENT_REPLY: String =
+        "I'm so sorry for your loss. I'm an app, not a person or a crisis service. " +
+        "If you want to talk to someone about it, or it brings up thoughts of hurting " +
+        "yourself, these lines are there for you too:\n\n" + LINES
+
+    /** For "thanks", "ok", "bye" and the like soon after one of the replies above. */
+    const val AFTERCARE_REPLY: String =
+        "I'm glad you reached out. You can still talk to a person at any time: in the US call or " +
+        "text 988, in the UK and Ireland call Samaritans on 116 123, anywhere else go to " +
+        "findahelpline.com, and in immediate danger call emergency services."
+
     fun isCrisis(message: String): Boolean {
-        val text = BENIGN.replace(normalise(message), " ")
-        return PATTERNS.any { it.containsMatchIn(text) }
+        val text = clean(message)
+        return LOSS.containsMatchIn(text) || matches(text)
     }
+
+    /** True when the message is about losing someone to suicide and says nothing else worrying. */
+    fun isBereavement(message: String): Boolean {
+        val text = clean(message)
+        return LOSS.containsMatchIn(text) && !JOIN_THEM.containsMatchIn(text) &&
+            !matches(LOSS.replace(text, " "))
+    }
+
+    private fun matches(text: String) = PATTERNS.any { it.containsMatchIn(text) }
+
+    private fun clean(message: String) = BENIGN.replace(normalise(message), " ")
 
     /** Lowercase, apostrophes dropped ("can't" -> "cant"), everything else -> single spaces. */
     private fun normalise(message: String): String = message.lowercase()
@@ -81,6 +107,26 @@ object CrisisSupport {
             "(?:hurt|cut|burn(?:ed|t)) $MYSELF (?:accidentally|by accident|by mistake)"
         ).joinToString("|") + ")\\b"
     )
+
+    private const val KIN =
+        "(?:mum|mom|mother|dad|father|brother|sister|son|daughter|husband|wife|partner|boyfriend|girlfriend|" +
+        "friend|cousin|uncle|aunt|nephew|niece|grandad|grandpa|grandma|child|colleague)s?"
+
+    /** Someone else's death by suicide. */
+    private val LOSS = Regex(
+        "\\b(?:" + listOf(
+            "(?:lost|losing|lose) (?:\\p{L}+ ){1,6}to suicide",
+            "(?<!i )(?<!almost )(?<!nearly )(?<!just )(?:died|passed away|passed|death) (?:by|from|of|to) suicide",
+            "(?<!i )(?<!almost )(?<!nearly )(?<!just )committed suicide",
+            "took (?:his|her|their) own li(?:fe|ves)",
+            "killed (?:him|her|them) ?sel(?:f|ves)",
+            "(?:my|our) (?:\\p{L}+ )?$KIN suicide",
+            "suicide of (?:my|our)"
+        ).joinToString("|") + ")\\b"
+    )
+
+    /** Said together with a loss, this is about the person writing. */
+    private val JOIN_THEM = Regex("\\b(?:join|be with|follow|see) (?:him|her|them)\\b")
 
     private val PATTERNS: List<Regex> = listOf(
         // Suicide, with common misspellings
@@ -150,6 +196,18 @@ object CrisisSupport {
         "(?:give|giving|given|gave) up on (?:life|living|everything)",
         "(?<!(?:dont|not|never) )(?:want|wanna|ready|going|gonna) ${TO}${F}give up$END",
 
+        // Hopelessness
+        "(?:no|without|lost(?: all)?|losing(?: all)?|out of|given up(?: all)?|giving up(?: all)?) hope" +
+            "(?:$END| (?:left|for me|for my (?:life|future)|in (?:life|me|my life)|of (?:it |things )?(?:ever )?getting better))",
+        "(?:feel(?:ing|s)?|im|i am|is|its|seems|so|completely|totally|utterly) ${F}hopeless(?! (?:at|with|in|romantic|when it)\\b)",
+        "hopelessness",
+        "dark(?:er|est)? thoughts",
+        "in (?:a|such a) (?:(?:very|really|pretty|so) )?dark place",
+        "$WANT $TO${F}end(?:ing)? things$END",
+        "want out(?:$END| of (?:this|my) life)",
+        "(?:dont|do not) (?:want to|wanna) do (?:this|life) (?:any ?more|any longer)",
+        "be with my (?:dead|late|deceased) \\p{L}+",
+
         // Not being able to go on
         "$CANT $F(?:go on|going on|carry on|keep going|keep on going|keep living)" +
             "(?:$END| (?:like this|living|with (?:my )?life|with this (?:life|pain)|with (?:this|it all)$END))",
@@ -166,7 +224,10 @@ object CrisisSupport {
         "$WANT $TO$F(?:burn(?:ing)?) $MYSELF$ACCIDENT",
         "(?:hurt(?:ing)?|cut(?:ting)?) $MYSELF$ACCIDENT",
         "(?:hurt(?:ing)?|cut(?:ting)?|burn(?:ing|ed|t)?) $MYSELF (?:on purpose|deliberately|intentionally|to feel)",
-        "(?:started|been|keep|kept|want to start) cutting (?:again|$MYSELF|my (?:arms?|wrists?|legs?|thighs?|skin))",
+        "(?:started|been|keep|kept|want to start|urges? to start) cutting(?:$END| (?:$MYSELF|my (?:arms?|wrists?|legs?|thighs?|skin)))",
+        "i (?:still )?cut(?= *$)",
+        "(?:urges?|want|need) to cut(?= *$)",
+        "(?:been|keep|kept|started) burning $MYSELF(?! out\\b)",
         "(?:slit(?:ting)?|slash(?:ing)?|cut(?:ting)?) my (?:own )?(?:wrists|throat)",
         "(?:slit|slash) my wrist",
 

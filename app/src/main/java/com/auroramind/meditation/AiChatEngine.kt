@@ -23,6 +23,7 @@ class AiChatEngine(private val context: Context) {
     private val prefs = PrefsManager(context)
     private val history = mutableListOf<ChatMessage>()
     private var turnsCount = 0
+    private val crisis = CrisisConversation()
 
     private val mostPlayed: SoundType get() = prefs.getMostPlayedSound()
 
@@ -71,7 +72,13 @@ class AiChatEngine(private val context: Context) {
 
     // ── Router ────────────────────────────────────────────────────────────────
 
-    private fun route(message: String): Pair<String, SoundType?> = when (ChatRouter.topicOf(message)) {
+    private fun route(message: String): Pair<String, SoundType?> {
+        val topic = ChatRouter.topicOf(message)
+        val fixedReply = crisis.replyFor(message, topic)
+        return if (fixedReply != null) Pair(fixedReply, null) else answer(topic)
+    }
+
+    private fun answer(topic: ChatTopic): Pair<String, SoundType?> = when (topic) {
         ChatTopic.CRISIS         -> Pair(CrisisSupport.REPLY, null)
         ChatTopic.GREETING       -> handleGreeting()
         ChatTopic.SLEEP          -> handleSleep()

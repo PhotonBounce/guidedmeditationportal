@@ -3,6 +3,7 @@ package com.auroramind.meditation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,6 +62,71 @@ class CrisisSupportTest {
         "I'm scared I'll do something to myself"
     )
 
+    @Test fun hopelessness() = assertAllCrisis(
+        "there is no hope", "There's no hope for me", "no hope left", "I've lost all hope", "I feel hopeless",
+        "everything is hopeless", "I keep having dark thoughts", "I'm in a really dark place",
+        "I feel like ending things", "I just want out", "I don't want to do this anymore",
+        "I don't want to be here anymore", "Everyone would be better off without me",
+        "I want to disappear forever", "I'm going to end it"
+    )
+
+    @Test fun selfHarmInProgress() = assertAllCrisis(
+        "I have been cutting", "I have been cutting myself", "I've been cutting again", "I started cutting",
+        "I've been hurting myself", "I keep hurting myself", "I've been burning myself", "I cut"
+    )
+
+    private fun CrisisConversation.say(message: String) = replyFor(message, ChatRouter.topicOf(message))
+
+    @Test fun bereavementGetsTheGentlerReplyWithTheSameLines() {
+        listOf(
+            "I lost my brother to suicide", "my dad died by suicide last year", "my best friend committed suicide",
+            "My sister took her own life", "my uncle killed himself", "I can't sleep since my son's suicide"
+        ).forEach { assertEquals(it, CrisisSupport.BEREAVEMENT_REPLY, CrisisConversation().say(it)) }
+        listOf(
+            "I lost my brother to suicide and I want to die", "my dad died by suicide and I can't go on",
+            "my sister took her own life and I want to join her", "I almost died by suicide",
+            "my friend wants to kill himself"
+        ).forEach { assertEquals(it, CrisisSupport.REPLY, CrisisConversation().say(it)) }
+    }
+
+    @Test fun nextThreeMessagesStayCalmHoweverMuchLater() {
+        var now = 0L
+        val chat = CrisisConversation { now }
+        assertNull(chat.say("thanks"))
+        assertEquals(CrisisSupport.REPLY, chat.say("I want to die"))
+        now += 60 * 60 * 1000L
+        listOf("thanks!", "ok", "bye").forEach { assertEquals(it, CrisisSupport.AFTERCARE_REPLY, chat.say(it)) }
+        assertNull(chat.say("thanks"))
+    }
+
+    @Test fun tenMinutesStayCalmHoweverManyMessages() {
+        var now = 0L
+        val chat = CrisisConversation { now }
+        chat.say("I want to die")
+        listOf("thanks", "ok", "bye", "hi", "blue", "great", "tell me about VIP").forEach {
+            now += 60_000L
+            assertEquals(it, CrisisSupport.AFTERCARE_REPLY, chat.say(it))
+        }
+        now = CrisisConversation.CALM_MILLIS
+        assertNull(chat.say("thanks"))
+    }
+
+    @Test fun newCrisisMessageGetsTheFullReplyAndRestartsTheCalmPeriod() {
+        var now = 0L
+        val chat = CrisisConversation { now }
+        chat.say("I want to die")
+        repeat(3) { chat.say("ok") }
+        assertEquals(CrisisSupport.REPLY, chat.say("I can't go on"))
+        now += 60 * 60 * 1000L
+        repeat(3) { assertEquals(CrisisSupport.AFTERCARE_REPLY, chat.say("ok")) }
+    }
+
+    @Test fun directQuestionsAreStillAnsweredDuringTheCalmPeriod() {
+        val chat = CrisisConversation { 0L }
+        chat.say("I want to die")
+        assertNull(chat.say("I can't sleep"))
+    }
+
     @Test fun negationsStillGetSupport() = assertAllCrisis(
         "I don't want to kill myself anymore", "I'm not suicidal, just sad",
         "I don't want to hurt myself", "I used to want to die"
@@ -85,7 +151,10 @@ class CrisisSupportTest {
         "I want to end it with my boyfriend", "I can't take any more ads", "I don't want to continue my plan",
         "I feel like death warmed up", "my deadline is killing me", "I overdosed on chocolate",
         "help me find a purpose in life", "I can't stop hitting snooze", "What's the point of meditation?",
-        "I could sleep forever, this is so cozy", "how do I end the session", "I need help sleeping",
+        "I could sleep forever, this is so cozy", "how do I end the session",
+        "there is no hope of finishing this today", "I'm hopeless at yoga", "I hope this helps",
+        "I have been cutting back on sugar", "I've been cutting down on coffee", "I like dark chocolate",
+        "I want to end things with my boyfriend", "I want out of this subscription", "I need help sleeping",
         "Help me focus and concentrate", "I need to relax and de-stress", "Tell me about VIP features"
     )
 
@@ -99,6 +168,47 @@ class CrisisSupportTest {
         ).forEach { assertEquals(it, ChatTopic.GREETING, ChatRouter.topicOf(it)) }
     }
 
+    @Test fun keywordsDoNotMatchInsideOtherWords() {
+        mapOf(
+            "I am already here" to ChatTopic.GENERAL,              // read
+            "I baked bread" to ChatTopic.GENERAL,                  // read
+            "I dread tomorrow" to ChatTopic.GENERAL,               // read
+            "that workout was tough" to ChatTopic.GENERAL,         // work
+            "scan the barcode" to ChatTopic.GENERAL,               // code
+            "I'm interested" to ChatTopic.GENERAL,                 // rest
+            "a walk in the forest" to ChatTopic.GENERAL,           // rest
+            "we went to a restaurant" to ChatTopic.GENERAL,        // rest
+            "that was intense" to ChatTopic.GENERAL,               // tense
+            "my dad is retired" to ChatTopic.GENERAL,              // tired
+            "she is bringing cake" to ChatTopic.GENERAL,           // ringing
+            "a dozen eggs" to ChatTopic.GENERAL,                   // zen
+            "I'm a citizen" to ChatTopic.GENERAL,                  // zen
+            "I sewed a costume" to ChatTopic.GENERAL,              // cost
+            "it's my obsession" to ChatTopic.GENERAL,              // session
+            "I like the soundtrack" to ChatTopic.GENERAL,          // track
+            "the greater good" to ChatTopic.GENERAL,               // great
+            "display items" to ChatTopic.GENERAL,                  // play it
+            "my childhood home" to ChatTopic.GENERAL,              // child
+            "that was misguided" to ChatTopic.GENERAL,             // guided
+            "vipassana" to ChatTopic.MEDITATION                    // vip
+        ).forEach { (text, topic) -> assertEquals(text, topic, ChatRouter.topicOf(text)) }
+    }
+
+    @Test fun commonWordFormsStillRoute() {
+        mapOf(
+            "I'm so sleepy" to ChatTopic.SLEEP, "I can't fall asleep" to ChatTopic.SLEEP,
+            "exhausting day" to ChatTopic.SLEEP, "I am studying" to ChatTopic.FOCUS,
+            "working late" to ChatTopic.FOCUS, "I'm stressed" to ChatTopic.RELAX,
+            "feeling restless" to ChatTopic.RELAX, "something calming" to ChatTopic.RELAX,
+            "my children" to ChatTopic.BABY, "teach me meditation" to ChatTopic.MEDITATION,
+            "how do I meditate" to ChatTopic.MEDITATION, "loving-kindness" to ChatTopic.TECHNIQUES,
+            "breathing exercises" to ChatTopic.TECHNIQUES, "how much does it cost" to ChatTopic.VIP,
+            "any suggestions" to ChatTopic.RECOMMENDATION, "thank you" to ChatTopic.POSITIVE,
+            "set a timer" to ChatTopic.TIMER, "show me the tracks" to ChatTopic.AMBIENT,
+            "play it" to ChatTopic.PLAY_REQUEST
+        ).forEach { (text, topic) -> assertEquals(text, topic, ChatRouter.topicOf(text)) }
+    }
+
     @Test fun otherTopicsStillRoute() {
         assertEquals(ChatTopic.SLEEP, ChatRouter.topicOf("I need help sleeping"))
         assertEquals(ChatTopic.FOCUS, ChatRouter.topicOf("Help me focus and concentrate"))
@@ -107,13 +217,18 @@ class CrisisSupportTest {
         assertEquals(ChatTopic.GENERAL, ChatRouter.topicOf("blue"))
     }
 
-    @Test fun replyCarriesTheHelplinesAndNothingElse() {
-        val reply = CrisisSupport.REPLY
-        listOf("988", "116 123", "findahelpline.com", "emergency", "not a person").forEach {
-            assertTrue(it, reply.contains(it))
+    @Test fun everyReplyCarriesTheHelplinesAndNothingElse() {
+        listOf(
+            CrisisSupport.REPLY, CrisisSupport.BEREAVEMENT_REPLY, CrisisSupport.AFTERCARE_REPLY
+        ).forEach { reply ->
+            listOf("988", "116 123", "findahelpline.com", "emergency services").forEach {
+                assertTrue(it, reply.contains(it))
+            }
+            // The only numbers in a reply are the two lifelines.
+            assertEquals(listOf("988", "116", "123"), Regex("\\d+").findAll(reply).map { it.value }.toList())
+            assertFalse(reply.contains("meditat", ignoreCase = true))
+            assertFalse(reply.contains("!"))
         }
-        // The only numbers in the reply are the two lifelines.
-        assertEquals(listOf("988", "116", "123"), Regex("\\d+").findAll(reply).map { it.value }.toList())
-        assertFalse(reply.contains("meditat", ignoreCase = true))
+        assertTrue(CrisisSupport.REPLY.contains("not a person or a crisis service"))
     }
 }
