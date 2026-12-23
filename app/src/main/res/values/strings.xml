@@ -50,4 +50,5 @@
     <string name="play_stop">⏹ Stop</string>
     <string name="timer">⏱ Timer</string>
     <string name="cancel_timer">Cancel Timer</string>
+    <string name="crisis_help_lines">In crisis? Help lines</string>
 </resources>

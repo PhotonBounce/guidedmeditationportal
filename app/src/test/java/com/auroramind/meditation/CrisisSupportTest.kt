@@ -89,42 +89,28 @@ class CrisisSupportTest {
         ).forEach { assertEquals(it, CrisisSupport.REPLY, CrisisConversation().say(it)) }
     }
 
-    @Test fun nextThreeMessagesStayCalmHoweverMuchLater() {
-        var now = 0L
-        val chat = CrisisConversation { now }
+    @Test fun restOfTheChatStaysCalmAfterACrisisReply() {
+        val chat = CrisisConversation()
         assertNull(chat.say("thanks"))
         assertEquals(CrisisSupport.REPLY, chat.say("I want to die"))
-        now += 60 * 60 * 1000L
-        listOf("thanks!", "ok", "bye").forEach { assertEquals(it, CrisisSupport.AFTERCARE_REPLY, chat.say(it)) }
-        assertNull(chat.say("thanks"))
-    }
-
-    @Test fun tenMinutesStayCalmHoweverManyMessages() {
-        var now = 0L
-        val chat = CrisisConversation { now }
-        chat.say("I want to die")
-        listOf("thanks", "ok", "bye", "hi", "blue", "great", "tell me about VIP").forEach {
-            now += 60_000L
-            assertEquals(it, CrisisSupport.AFTERCARE_REPLY, chat.say(it))
+        repeat(20) {
+            listOf("thanks!", "ok", "bye", "hi", "blue", "great").forEach {
+                assertEquals(it, CrisisSupport.AFTERCARE_REPLY, chat.say(it))
+            }
+            // No track suggestion and no sales text either: those only come from the normal answers.
+            listOf("I can't sleep", "recommend a sound", "tell me about VIP", "play it").forEach {
+                assertEquals(it, CrisisSupport.AFTERCARE_TOPIC_REPLY, chat.say(it))
+            }
         }
-        now = CrisisConversation.CALM_MILLIS
-        assertNull(chat.say("thanks"))
     }
 
-    @Test fun newCrisisMessageGetsTheFullReplyAndRestartsTheCalmPeriod() {
-        var now = 0L
-        val chat = CrisisConversation { now }
+    @Test fun newCrisisMessageGetsTheFullReplyAgain() {
+        val chat = CrisisConversation()
         chat.say("I want to die")
-        repeat(3) { chat.say("ok") }
+        repeat(5) { chat.say("ok") }
         assertEquals(CrisisSupport.REPLY, chat.say("I can't go on"))
-        now += 60 * 60 * 1000L
-        repeat(3) { assertEquals(CrisisSupport.AFTERCARE_REPLY, chat.say("ok")) }
-    }
-
-    @Test fun directQuestionsAreStillAnsweredDuringTheCalmPeriod() {
-        val chat = CrisisConversation { 0L }
-        chat.say("I want to die")
-        assertNull(chat.say("I can't sleep"))
+        assertEquals(CrisisSupport.BEREAVEMENT_REPLY, chat.say("I lost my brother to suicide"))
+        assertEquals(CrisisSupport.AFTERCARE_REPLY, chat.say("ok"))
     }
 
     @Test fun negationsStillGetSupport() = assertAllCrisis(
@@ -219,7 +205,8 @@ class CrisisSupportTest {
 
     @Test fun everyReplyCarriesTheHelplinesAndNothingElse() {
         listOf(
-            CrisisSupport.REPLY, CrisisSupport.BEREAVEMENT_REPLY, CrisisSupport.AFTERCARE_REPLY
+            CrisisSupport.REPLY, CrisisSupport.BEREAVEMENT_REPLY,
+            CrisisSupport.AFTERCARE_REPLY, CrisisSupport.AFTERCARE_TOPIC_REPLY
         ).forEach { reply ->
             listOf("988", "116 123", "findahelpline.com", "emergency services").forEach {
                 assertTrue(it, reply.contains(it))

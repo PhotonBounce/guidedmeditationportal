@@ -49,4 +49,5 @@
     <string name="play_stop">⏹ Stopp</string>
     <string name="timer">⏱ Timer</string>
     <string name="cancel_timer">Timer abbrechen</string>
+    <string name="crisis_help_lines">In einer Krise? Hilfetelefone</string>
 </resources>

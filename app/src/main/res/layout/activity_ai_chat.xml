@@ -131,6 +131,21 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
+        <!-- Help lines — always visible, opens the crisis help text -->
+        <TextView
+            android:id="@+id/tvHelpLines"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:gravity="center_vertical"
+            android:text="@string/crisis_help_lines"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:clickable="true"
+            android:focusable="true" />
+
         <!-- Typing indicator -->
         <TextView
             android:id="@+id/tvTyping"
