@@ -23,6 +23,7 @@ class AiChatEngine(private val context: Context) {
     private val prefs = PrefsManager(context)
     private val history = mutableListOf<ChatMessage>()
     private var turnsCount = 0
+    private val crisis = CrisisConversation()
 
     private val mostPlayed: SoundType get() = prefs.getMostPlayedSound()
 
@@ -63,8 +64,7 @@ class AiChatEngine(private val context: Context) {
     fun respond(userInput: String): ChatMessage {
         history.add(ChatMessage(userInput.trim(), isUser = true))
         turnsCount++
-        val lower = userInput.lowercase().trim()
-        val (text, sound) = route(lower)
+        val (text, sound) = route(userInput)
         val aiMsg = ChatMessage(text, isUser = false, soundSuggestion = sound)
         history.add(aiMsg)
         return aiMsg
@@ -72,47 +72,30 @@ class AiChatEngine(private val context: Context) {
 
     // ── Router ────────────────────────────────────────────────────────────────
 
-    private fun route(lower: String): Pair<String, SoundType?> = when {
-        any(lower, "hello", "hi", "hey", "good morning", "good evening", "good night", "yo", "sup") ->
-            handleGreeting()
-        any(lower, "sleep", "insomnia", "cant sleep", "can't sleep", "falling asleep",
-            "bedtime", "tired", "fatigue", "exhausted") ->
-            handleSleep()
-        any(lower, "focus", "work", "study", "concentrate", "productivity",
-            "read", "code", "writing", "attention", "adhd") ->
-            handleFocus()
-        any(lower, "relax", "calm", "stress", "anxiety", "anxious", "breathe",
-            "unwind", "rest", "nervous", "tense", "panic") ->
-            handleRelax()
-        any(lower, "tinnitus", "ringing", "ear ring", "hearing", "buzz in") ->
-            handleTinnitus()
-        any(lower, "baby", "infant", "newborn", "toddler", "child", "kids", "crying") ->
-            handleBaby()
-        any(lower, "meditat", "mindful", "yoga", "zen", "chakra", "mantra") ->
-            handleMeditation()
-        any(lower, "technique", "breathwork", "breathing", "body scan", "loving-kindness",
-            "loving kindness", "visualization", "visualisation", "how do i meditate",
-            "how to meditate", "types of meditation") ->
-            handleTechniques()
-        any(lower, "vip", "upgrade", "pro plan", "subscription", "pricing",
-            "plans", "cost", "buy", "purchase") ->
-            handleVip()
-        any(lower, "recommend", "suggest", "what should", "which sound",
-            "best sound", "what sound", "pick a sound", "help me choose") ->
-            handleRecommendation()
-        any(lower, "thank", "thanks", "awesome", "great", "perfect",
-            "love it", "amazing", "nice") ->
-            handlePositive()
-        any(lower, "timer", "sleep timer", "how long", "duration", "how many minutes") ->
-            handleTimer()
-        any(lower, "track", "tracks", "session", "sessions", "library", "guided",
-            "which track", "what track", "play list", "playlist") ->
-            handleAmbient()
-        any(lower, "play it", "play that", "start it", "queue it") -> handlePlayRequest()
-        else -> handleGeneral()
+    private fun route(message: String): Pair<String, SoundType?> {
+        val topic = ChatRouter.topicOf(message)
+        val fixedReply = crisis.replyFor(message, topic)
+        return if (fixedReply != null) Pair(fixedReply, null) else answer(topic)
     }
 
-    private fun any(input: String, vararg kws: String) = kws.any { input.contains(it) }
+    private fun answer(topic: ChatTopic): Pair<String, SoundType?> = when (topic) {
+        ChatTopic.CRISIS         -> Pair(CrisisSupport.REPLY, null)
+        ChatTopic.GREETING       -> handleGreeting()
+        ChatTopic.SLEEP          -> handleSleep()
+        ChatTopic.FOCUS          -> handleFocus()
+        ChatTopic.RELAX          -> handleRelax()
+        ChatTopic.TINNITUS       -> handleTinnitus()
+        ChatTopic.BABY           -> handleBaby()
+        ChatTopic.MEDITATION     -> handleMeditation()
+        ChatTopic.TECHNIQUES     -> handleTechniques()
+        ChatTopic.VIP            -> handleVip()
+        ChatTopic.RECOMMENDATION -> handleRecommendation()
+        ChatTopic.POSITIVE       -> handlePositive()
+        ChatTopic.TIMER          -> handleTimer()
+        ChatTopic.AMBIENT        -> handleAmbient()
+        ChatTopic.PLAY_REQUEST   -> handlePlayRequest()
+        ChatTopic.GENERAL        -> handleGeneral()
+    }
 
     // ── Handlers ──────────────────────────────────────────────────────────────
 

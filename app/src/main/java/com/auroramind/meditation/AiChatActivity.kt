@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.activity.SystemBarStyle
@@ -82,6 +83,13 @@ class AiChatActivity : AppCompatActivity() {
             haptic.tick()
             sfx.tap()
             onBackPressedDispatcher.onBackPressed()
+        }
+        // Always visible: the phrase matcher in CrisisSupport cannot recognise everyone
+        binding.tvHelpLines.setOnClickListener {
+            AlertDialog.Builder(this, R.style.AlertDialogDark)
+                .setMessage(CrisisSupport.REPLY)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
         }
         setupInput()
         setupChips()
